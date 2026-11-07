@@ -307,6 +307,9 @@ public:
 		return true;
 	}
 
+	/// <summary>
+	/// <para>chatGPT写的，不是我写的，因为我懒且调整打印格式是真折磨</para>
+	/// </summary>
 	void print() {
 		if (rootNode == nullptr) {
 			std::cout << "========== Treap ==========\n";

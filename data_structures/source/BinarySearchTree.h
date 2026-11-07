@@ -24,9 +24,100 @@ public:
 
 template <typename T>
 class BinarySearchTree {
-private:
+protected:
 	BTNode<T>* rootNode;
 	int size;//记录有多少个节点(每个节点只有一个数据)
+
+protected:
+	/// <summary>
+	/// <para>将给定的节点删掉</para>
+	/// <para>要求:给定的节点属于当前的这棵树</para>
+	/// </summary>
+	/// <param name="theNode">给定节点的指针</param>
+	void removeNode(BTNode<T>* theNode) {
+		assert(theNode != nullptr);
+
+		if (!(theNode->leftChild != nullptr && theNode->rightChild != nullptr)) {
+			splice(theNode);
+			delete theNode;
+			size--;
+			return;
+		}
+
+		//首先找到比theNode大的数里的最小的节点
+		BTNode<T>* successor = theNode->rightChild;
+
+		while (successor->leftChild != nullptr) {
+			successor = successor->leftChild;
+		}
+
+		BTNode<T>* theSmallest_butAboveTheNode = successor;
+
+		//theSmallest_butAboveTheNode只有两种情况
+		//要么是叶子，要么有一个有孩子，均可以依靠splice解决
+		splice(theSmallest_butAboveTheNode);
+		theNode->data = theSmallest_butAboveTheNode->data;
+		delete theSmallest_butAboveTheNode;
+		size--;
+	}
+
+	/// <summary>
+	/// <para>将给定节点从树上摘下来</para>
+	/// <para>注意: 只适用于没孩子或只有一个孩子的节点</para>
+	/// <para>要求:给定的节点属于当前的这棵树</para>
+	/// <para>不负责释放节点，也不修改 size。</para>
+	/// </summary>
+	/// <param name="theNode">给定节点</param>
+	void splice(BTNode<T>* theNode) {
+		assert(theNode != nullptr);
+		assert(!(theNode->leftChild != nullptr && theNode->rightChild != nullptr));
+
+
+		BTNode<T>* child = (theNode->leftChild != nullptr) ? theNode->leftChild : theNode->rightChild;
+
+		BTNode<T>* parent = theNode->parent;
+
+		// 更新父节点或根节点
+		if (parent == nullptr) {//此时theNode就是rootNode
+			rootNode = child;
+		}
+		else if (parent->leftChild == theNode) {
+			parent->leftChild = child;
+		}
+		else {
+			assert(parent->rightChild == theNode);
+			parent->rightChild = child;
+		}
+
+		// 更新孩子的父指针
+		if (child != nullptr) {
+			child->parent = parent;
+		}
+
+		theNode->parent = nullptr;
+		theNode->leftChild = nullptr;
+		theNode->rightChild = nullptr;
+	}
+
+	/// <summary>
+	///<para>如果树为空，返回 nullptr。</para>
+	///<para>如果 x 不存在，返回搜索路径上最后一个非空节点，也就是准备插入位置的父节点。</para>
+	///<para>如果 x 已经存在，返回该节点本身。</para>
+	/// </summary>
+	/// <param name="x">节点编号</param>
+	/// <returns>找到的节点指针</returns>
+	BTNode<T>* findLastNode(T x) {
+		BTNode<T>* temp = rootNode;
+		BTNode<T>* previous = nullptr;
+
+		while (temp != nullptr) {
+			previous = temp;
+			if (x < temp->data) { temp = temp->leftChild; }
+			else if (x > temp->data) { temp = temp->rightChild; }
+			else { break; }//按理说这个不会触发
+		}
+		return previous;
+	}
 
 public:
 	int getSize() const { return size; }
@@ -101,15 +192,26 @@ public:
 		}
 	}
 
-	void preorderTraverse_recursion(BTNode<T>* theNode) {
+	template <typename Visitor>
+	void preorderTraverse_recursion(BTNode<T>* theNode , Visitor visit) {
 		if (theNode == nullptr) { return; }
 
 		visit(theNode);
-		preorderTraverse_recursion(theNode->leftChild);
-		preorderTraverse_recursion(theNode->rightChild);
+		preorderTraverse_recursion(theNode->leftChild , visit);
+		preorderTraverse_recursion(theNode->rightChild, visit);
 	}
 
-	void preorderTraverse_iteration(BTNode<T>* theNode) {
+	template <typename Visitor>
+	void inorderTraverse_recursion(BTNode<T>* theNode, Visitor visit) {
+		if (theNode == nullptr) { return; }
+
+		inorderTraverse_recursion(theNode->leftChild , visit);
+		visit(theNode);
+		inorderTraverse_recursion(theNode->rightChild, visit);
+	}
+
+	template <typename Visitor>
+	void preorderTraverse_iteration(BTNode<T>* theNode , Visitor visit) {
 
 		if (theNode == nullptr) { return; }
 
@@ -141,7 +243,8 @@ public:
 	}
 
 	///<summary>广度优先遍历</summary>
-	void breadthFirstTraverse(BTNode<T>* theNode) {
+	template <typename Visitor>
+	void breadthFirstTraverse(BTNode<T>* theNode , Visitor visit) {
 		if (theNode == nullptr) { return; }
 
 		ArrayQueue<BTNode<T>*> sequence;
@@ -155,74 +258,11 @@ public:
 		}
 	}
 
-	void visit(BTNode<T>* theNode) {
-
-	}
-
-	/// <summary>
-	///<para>如果树为空，返回 nullptr。</para>
-	///<para>如果 x 不存在，返回搜索路径上最后一个非空节点，也就是准备插入位置的父节点。</para>
-	///<para>如果 x 已经存在，返回该节点本身。</para>
-	/// </summary>
-	/// <param name="x">节点编号</param>
-	/// <returns>找到的节点指针</returns>
-	BTNode<T>* findLastNode(T x) {
-		BTNode<T>* temp = rootNode;
-		BTNode<T>* previous = nullptr;
-
-		while (temp != nullptr) {
-			previous = temp;
-			if (x < temp->data) { temp = temp->leftChild; }
-			else if (x > temp->data) { temp = temp->rightChild; }
-			else { break; }//按理说这个不会触发
-		}
-		return previous;
-	}
-
-	/// <summary>
-	/// <para>将给定节点从树上摘下来</para>
-	/// <para>注意: 只适用于没孩子或只有一个孩子的节点</para>
-	/// <para>要求:给定的节点属于当前的这棵树</para>
-	/// <para>不负责释放节点，也不修改 size。</para>
-	/// </summary>
-	/// <param name="theNode">给定节点</param>
-	void splice(BTNode<T>* theNode) {
-		assert(theNode != nullptr);
-		assert(!(theNode->leftChild != nullptr && theNode->rightChild != nullptr));
-
-
-		BTNode<T>* child = (theNode->leftChild != nullptr) ? theNode->leftChild : theNode->rightChild;
-
-		BTNode<T>* parent = theNode->parent;
-
-		// 更新父节点或根节点
-		if (parent == nullptr) {//此时theNode就是rootNode
-			rootNode = child;
-		}
-		else if (parent->leftChild == theNode) {
-			parent->leftChild = child;
-		}
-		else {
-			assert(parent->rightChild == theNode);
-			parent->rightChild = child;
-		}
-
-		// 更新孩子的父指针
-		if (child != nullptr) {
-			child->parent = parent;
-		}
-
-		theNode->parent = nullptr;
-		theNode->leftChild = nullptr;
-		theNode->rightChild = nullptr;
-	}
-
 public:
 	BinarySearchTree()
-			: rootNode(nullptr), size(0) {
-		}
+			: rootNode(nullptr), size(0) {}
 
-	~BinarySearchTree() {
+	virtual ~BinarySearchTree() {
 
 			if (rootNode == nullptr) { return; }
 
@@ -278,8 +318,8 @@ public:
 	/// <summary>
 	/// 在y(y>=x)后面添加x
 	/// </summary>
-	bool add(T x) {
-			if (findEQ(x) != nullptr) { return true; }//已经存在x就不用插入了
+	virtual bool add(T x) {
+			if (findEQ(x) != nullptr) { return false; }//已经存在x就不用插入了
 
 			BTNode<T>* theNewNode = new BTNode<T>(x);
 			BTNode<T>* lastNode = findLastNode(x);
@@ -304,34 +344,15 @@ public:
 		}
 
 	/// <summary>
-	/// <para>将给定的节点删掉</para>
-	/// <para>要求:给定的节点属于当前的这棵树</para>
+	/// <para>删除值为x的节点</para>
 	/// </summary>
-	/// <param name="theNode">给定节点的指针</param>
-	void remove(BTNode<T>* theNode) {
-		assert(theNode != nullptr);
+	/// <param name="x">提供的值</param>
+	/// <returns>删除成功与否的bool值</returns>
+	virtual bool remove(T x) {
+		BTNode<T>* theNode = findEQ(x);
+		if (theNode == nullptr) { return false; }
 
-		if (!(theNode->leftChild != nullptr && theNode->rightChild != nullptr)) {
-			splice(theNode);
-			delete theNode;
-			size--;
-			return;
-		}
-
-		//首先找到比theNode大的数里的最小的节点
-		BTNode<T>* successor = theNode->rightChild;
-
-		while (successor->leftChild != nullptr) {
-			successor = successor->leftChild;
-		}
-
-		BTNode<T>* theSmallest_butAboveTheNode = successor;
-
-		//theSmallest_butAboveTheNode只有两种情况
-		//要么是叶子，要么有一个有孩子，均可以依靠splice解决
-		splice(theSmallest_butAboveTheNode);
-		theNode->data = theSmallest_butAboveTheNode->data;
-		delete theSmallest_butAboveTheNode;
-		size--;
+		removeNode(theNode);
+		return true;
 	}
 };
