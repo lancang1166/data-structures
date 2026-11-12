@@ -6,8 +6,8 @@
 
 #include "BinarySearchTree.h"
 
-template <typename T>
-class ScapegoatTree : public BinarySearchTree<T>
+template <typename T >
+class ScapegoatTree : public BinarySearchTree<T , BTNode<T>>
 {
 private:
 	int maxNodeCount;//树的历史节点上限
@@ -80,8 +80,8 @@ private:
 		while (theNode->parent != nullptr) {
 			BTNode<T>* parent = theNode->parent;
 
-			int childSize =BinarySearchTree<T>::size_iteration(theNode);
-			int parentSize =BinarySearchTree<T>::size_iteration(parent);
+			int childSize =BinarySearchTree<T , BTNode<T>>::size_iteration(theNode);
+			int parentSize =BinarySearchTree<T , BTNode<T>>::size_iteration(parent);
 
 			if (3LL * childSize > 2LL * parentSize) {
 				return parent;
@@ -94,7 +94,7 @@ private:
 public:
 
 	ScapegoatTree() 
-		: BinarySearchTree<T>(), maxNodeCount(0) {}
+		: BinarySearchTree<T,BTNode<T>>(), maxNodeCount(0) {}
 
 	~ScapegoatTree() override = default;
 
@@ -210,12 +210,12 @@ public:
 	/// <param name="x">给定的值</param>
 	/// <returns>成功与否的bool值</returns>
 	bool add(T x) override {
-		bool result = BinarySearchTree<T>::add(x);
+		bool result = BinarySearchTree<T , BTNode<T>>::add(x);
 		if (result == false) { return false; }
 
 		this->maxNodeCount++;
-		BTNode<T>* theNewNode = BinarySearchTree<T>::findEQ(x);
-		if (BinarySearchTree<T>::depth(theNewNode) <= std::log(this->maxNodeCount) / std::log(1.5)) {
+		BTNode<T>* theNewNode = BinarySearchTree<T , BTNode<T>>::findEQ(x);
+		if (BinarySearchTree<T , BTNode<T>>::depth(theNewNode) <= std::log(this->maxNodeCount) / std::log(1.5)) {
 			return true;
 		}
 
@@ -233,7 +233,7 @@ public:
 	/// <param name="x">提供的值</param>
 	/// <returns>删除成功与否的bool值</returns>
 	bool remove (T x) override {
-		bool result = BinarySearchTree<T>::remove(x);
+		bool result = BinarySearchTree<T , BTNode<T>>::remove(x);
 		if (result == false) { return false; }
 
 		if (2LL * this->size < this->maxNodeCount) { 

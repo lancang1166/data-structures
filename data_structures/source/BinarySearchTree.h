@@ -4,28 +4,37 @@
 
 #include "ArrayQueue.h"
 
-template <typename T>
-struct BTNode {
+template <typename T, typename NodeType>
+struct BTNodeBase {
 public:
 	T data;
-	BTNode<T>* parent;
-	BTNode<T>* leftChild;
-	BTNode<T>* rightChild;
+	NodeType* parent;
+	NodeType* leftChild;
+	NodeType* rightChild;
 
 public:
-	BTNode()
-		: data{}, parent(nullptr), leftChild(nullptr), rightChild(nullptr) {
-	}
+	BTNodeBase()
+		: data{}, parent(nullptr),leftChild(nullptr), rightChild(nullptr) {}
 
-	BTNode(T m_data)
-		: data(m_data), parent(nullptr), leftChild(nullptr), rightChild(nullptr) {
-	}
+	BTNodeBase(const T& m_data)
+		: data(m_data), parent(nullptr),leftChild(nullptr), rightChild(nullptr) {}
 };
 
 template <typename T>
+struct BTNode : public BTNodeBase<T, BTNode<T>> {
+public:
+	BTNode() 
+		: BTNodeBase<T, BTNode<T>>() {}
+
+	BTNode(const T& m_data)
+		: BTNodeBase<T, BTNode<T>>(m_data) {}
+};
+
+
+template <typename T, typename NodeType = BTNode<T>>
 class BinarySearchTree {
 protected:
-	BTNode<T>* rootNode;
+	NodeType* rootNode;
 	int size;//记录有多少个节点(每个节点只有一个数据)
 
 protected:
@@ -34,7 +43,7 @@ protected:
 	/// <para>要求:给定的节点属于当前的这棵树</para>
 	/// </summary>
 	/// <param name="theNode">给定节点的指针</param>
-	void removeNode(BTNode<T>* theNode) {
+	void removeNode(NodeType* theNode) {
 		assert(theNode != nullptr);
 
 		if (!(theNode->leftChild != nullptr && theNode->rightChild != nullptr)) {
@@ -45,13 +54,13 @@ protected:
 		}
 
 		//首先找到比theNode大的数里的最小的节点
-		BTNode<T>* successor = theNode->rightChild;
+		NodeType* successor = theNode->rightChild;
 
 		while (successor->leftChild != nullptr) {
 			successor = successor->leftChild;
 		}
 
-		BTNode<T>* theSmallest_butAboveTheNode = successor;
+		NodeType* theSmallest_butAboveTheNode = successor;
 
 		//theSmallest_butAboveTheNode只有两种情况
 		//要么是叶子，要么有一个有孩子，均可以依靠splice解决
@@ -68,14 +77,14 @@ protected:
 	/// <para>不负责释放节点，也不修改 size。</para>
 	/// </summary>
 	/// <param name="theNode">给定节点</param>
-	void splice(BTNode<T>* theNode) {
+	void splice(NodeType* theNode) {
 		assert(theNode != nullptr);
 		assert(!(theNode->leftChild != nullptr && theNode->rightChild != nullptr));
 
 
-		BTNode<T>* child = (theNode->leftChild != nullptr) ? theNode->leftChild : theNode->rightChild;
+		NodeType* child = (theNode->leftChild != nullptr) ? theNode->leftChild : theNode->rightChild;
 
-		BTNode<T>* parent = theNode->parent;
+		NodeType* parent = theNode->parent;
 
 		// 更新父节点或根节点
 		if (parent == nullptr) {//此时theNode就是rootNode
@@ -106,9 +115,9 @@ protected:
 	/// </summary>
 	/// <param name="x">节点编号</param>
 	/// <returns>找到的节点指针</returns>
-	BTNode<T>* findLastNode(T x) {
-		BTNode<T>* temp = rootNode;
-		BTNode<T>* previous = nullptr;
+	NodeType* findLastNode(T x) {
+		NodeType* temp = rootNode;
+		NodeType* previous = nullptr;
 
 		while (temp != nullptr) {
 			previous = temp;
@@ -120,18 +129,19 @@ protected:
 	}
 
 public:
+
 	int getSize() const { return size; }
 
 	///<summary>
 	///<para>从整棵树的根节点到该节点的路径长度。</para>
 	///<para>注意: depth只接受本树中有效的非空节点</para>
 	///</summary>
-	int depth(BTNode<T>* theNode) {
+	int depth(NodeType* theNode) {
 
 		if (theNode == nullptr) { return 0; };//theNode为空
 
 		int step = 0;
-		BTNode<T>* temp = theNode;
+		NodeType* temp = theNode;
 		while (temp != rootNode) {
 			temp = temp->parent;
 			step++;
@@ -139,20 +149,20 @@ public:
 		return step;
 	}
 
-	int size_recursion(BTNode<T>* theNode) {
+	int size_recursion(NodeType* theNode) {
 		if (theNode == nullptr) { return 0; }
 		else { return 1 + size_recursion(theNode->leftChild) + size_recursion(theNode->rightChild); }
 	}
 
 	//同函数preorderTraverse_iteration的思路
-	int size_iteration(BTNode<T>* theNode) {
+	int size_iteration(NodeType* theNode) {
 		int count = 0;
 
 		if (theNode == nullptr) { return count; }
 
-		BTNode<T>* temp = theNode;
-		BTNode<T>* come_from = theNode->parent;
-		BTNode<T>* next_target;
+		NodeType* temp = theNode;
+		NodeType* come_from = theNode->parent;
+		NodeType* next_target;
 
 		while (temp != theNode->parent) {
 			if (come_from == temp->parent) {
@@ -183,7 +193,7 @@ public:
 	/// <para>从该节点到其子树最深叶节点的路径长度。</para>
 	/// <para>注意: 这本教材把树的 height（高度）定义为从当前节点到最深叶节点的路径所包含的边数</para>
 	///</summary>
-	int height(BTNode<T>* theNode) {
+	int height(NodeType* theNode) {
 		if (theNode == nullptr) { return -1; }//-1,因为这样叶节点高度才是 1+ (-1) = 0
 		else {
 			int leftHeight = height(theNode->leftChild);
@@ -193,7 +203,7 @@ public:
 	}
 
 	template <typename Visitor>
-	void preorderTraverse_recursion(BTNode<T>* theNode , Visitor visit) {
+	void preorderTraverse_recursion(NodeType* theNode , Visitor visit) {
 		if (theNode == nullptr) { return; }
 
 		visit(theNode);
@@ -202,7 +212,7 @@ public:
 	}
 
 	template <typename Visitor>
-	void inorderTraverse_recursion(BTNode<T>* theNode, Visitor visit) {
+	void inorderTraverse_recursion(NodeType* theNode, Visitor visit) {
 		if (theNode == nullptr) { return; }
 
 		inorderTraverse_recursion(theNode->leftChild , visit);
@@ -211,13 +221,13 @@ public:
 	}
 
 	template <typename Visitor>
-	void preorderTraverse_iteration(BTNode<T>* theNode , Visitor visit) {
+	void preorderTraverse_iteration(NodeType* theNode , Visitor visit) {
 
 		if (theNode == nullptr) { return; }
 
-		BTNode<T>* temp = theNode;
-		BTNode<T>* come_from = theNode->parent;
-		BTNode<T>* next_target;
+		NodeType* temp = theNode;
+		NodeType* come_from = theNode->parent;
+		NodeType* next_target;
 
 		while (temp != theNode->parent) {
 			if (come_from == temp->parent) {
@@ -244,14 +254,14 @@ public:
 
 	///<summary>广度优先遍历</summary>
 	template <typename Visitor>
-	void breadthFirstTraverse(BTNode<T>* theNode , Visitor visit) {
+	void breadthFirstTraverse(NodeType* theNode , Visitor visit) {
 		if (theNode == nullptr) { return; }
 
-		ArrayQueue<BTNode<T>*> sequence;
+		ArrayQueue<NodeType*> sequence;
 		sequence.add(theNode);
 
 		while (!sequence.isEmpty()) {
-			BTNode<T>* temp = sequence.remove();
+			NodeType* temp = sequence.remove();
 			if (temp->leftChild != nullptr) { sequence.add(temp->leftChild); }
 			if (temp->rightChild != nullptr) { sequence.add(temp->rightChild); }
 			visit(temp);
@@ -266,11 +276,11 @@ public:
 
 			if (rootNode == nullptr) { return; }
 
-			ArrayQueue<BTNode<T>*> sequence;
+			ArrayQueue<NodeType*> sequence;
 			sequence.add(rootNode);
 
 			while (!sequence.isEmpty()) {
-				BTNode<T>* temp = sequence.remove();
+				NodeType* temp = sequence.remove();
 				if (temp->leftChild != nullptr) { sequence.add(temp->leftChild); }
 				if (temp->rightChild != nullptr) { sequence.add(temp->rightChild); }
 				delete temp;
@@ -280,15 +290,15 @@ public:
 	BinarySearchTree(const BinarySearchTree&) = delete;
 	BinarySearchTree& operator=(const BinarySearchTree&) = delete;
 
-	BTNode<T>* getRoot() const { return rootNode; }
+	NodeType* getRoot() const { return rootNode; }
 
 	/// <summary>
 	///找相等的元素
 	/// </summary>
 	/// <param name="x">要找的数</param>
 	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
-	BTNode<T>* findEQ(const T& x) {
-			BTNode<T>* temp = rootNode;
+	NodeType* findEQ(const T& x) {
+			NodeType* temp = rootNode;
 			while (temp != nullptr) {
 				if (x == temp->data) { break; }
 				else if (x < temp->data) { temp = temp->leftChild; }
@@ -302,9 +312,9 @@ public:
 	/// </summary>
 	/// <param name="x">参数x</param>
 	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
-	BTNode<T>* find(const T& x) {
-			BTNode<T>* temp = rootNode;
-			BTNode<T>* targetNode = nullptr;
+	NodeType* find(const T& x) {
+			NodeType* temp = rootNode;
+			NodeType* targetNode = nullptr;
 			while (temp != nullptr) {
 				if (x <= temp->data) { 
 					targetNode = temp;
@@ -321,8 +331,8 @@ public:
 	virtual bool add(T x) {
 			if (findEQ(x) != nullptr) { return false; }//已经存在x就不用插入了
 
-			BTNode<T>* theNewNode = new BTNode<T>(x);
-			BTNode<T>* lastNode = findLastNode(x);
+			NodeType* theNewNode = new NodeType(x);
+			NodeType* lastNode = findLastNode(x);
 
 			if (lastNode == nullptr) {
 				rootNode = theNewNode;//空树则直接成为根节点
@@ -349,7 +359,7 @@ public:
 	/// <param name="x">提供的值</param>
 	/// <returns>删除成功与否的bool值</returns>
 	virtual bool remove(T x) {
-		BTNode<T>* theNode = findEQ(x);
+		NodeType* theNode = findEQ(x);
 		if (theNode == nullptr) { return false; }
 
 		removeNode(theNode);
