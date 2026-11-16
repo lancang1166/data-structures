@@ -150,6 +150,7 @@
     <ClInclude Include="source\ArrayDeque.h" />
     <ClInclude Include="source\ArrayQueue.h" />
     <ClInclude Include="source\ArrayStack.h" />
+    <ClInclude Include="source\BinaryHeap.h" />
     <ClInclude Include="source\BinarySearchTree.h" />
     <ClInclude Include="source\BinaryTree.h" />
     <ClInclude Include="source\DLList.h" />

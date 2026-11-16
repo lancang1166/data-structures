@@ -9,13 +9,10 @@ private:
 	int length;
 
 public:
-	Array(int m_length):length(m_length){
-		point = new T[length]();//这里的"()"就是将值初始化了
-	}
+	Array(int m_length) 
+		:length(m_length) { point = new T[length]();}//这里的"()"就是将值初始化了
 
-	~Array(){
-		delete[] point;
-	}
+	~Array() { delete[] point; }
 
 	T& operator[] (int number) {
 		assert(number >= 0 && number < length);

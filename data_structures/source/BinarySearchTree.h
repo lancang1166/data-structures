@@ -128,6 +128,41 @@ protected:
 		return previous;
 	}
 
+	NodeType* getRoot() const { return rootNode; }
+
+	/// <summary>
+	///找相等的元素
+	/// </summary>
+	/// <param name="x">要找的数</param>
+	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
+	NodeType* findEQ(const T& x) {
+		NodeType* temp = rootNode;
+		while (temp != nullptr) {
+			if (x == temp->data) { break; }
+			else if (x < temp->data) { temp = temp->leftChild; }
+			else { temp = temp->rightChild; }//(x > temp->data) 
+		}
+		return temp;
+	}
+
+	/// <summary>
+	/// 找大于等于x的元素
+	/// </summary>
+	/// <param name="x">参数x</param>
+	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
+	NodeType* find(const T& x) {
+		NodeType* temp = rootNode;
+		NodeType* targetNode = nullptr;
+		while (temp != nullptr) {
+			if (x <= temp->data) {
+				targetNode = temp;
+				temp = temp->leftChild;
+			}
+			else { temp = temp->rightChild; }//(x > temp->data) 
+		}
+		return targetNode;
+	}
+
 public:
 
 	int getSize() const { return size; }
@@ -290,40 +325,6 @@ public:
 	BinarySearchTree(const BinarySearchTree&) = delete;
 	BinarySearchTree& operator=(const BinarySearchTree&) = delete;
 
-	NodeType* getRoot() const { return rootNode; }
-
-	/// <summary>
-	///找相等的元素
-	/// </summary>
-	/// <param name="x">要找的数</param>
-	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
-	NodeType* findEQ(const T& x) {
-			NodeType* temp = rootNode;
-			while (temp != nullptr) {
-				if (x == temp->data) { break; }
-				else if (x < temp->data) { temp = temp->leftChild; }
-				else{ temp = temp->rightChild; }//(x > temp->data) 
-			}
-			return temp;
-		}
-
-	/// <summary>
-	/// 找大于等于x的元素
-	/// </summary>
-	/// <param name="x">参数x</param>
-	/// <returns>指向找到的数所在节点的指针,没找到就是nullptr</returns>
-	NodeType* find(const T& x) {
-			NodeType* temp = rootNode;
-			NodeType* targetNode = nullptr;
-			while (temp != nullptr) {
-				if (x <= temp->data) { 
-					targetNode = temp;
-					temp = temp->leftChild; 
-				}
-				else { temp = temp->rightChild; }//(x > temp->data) 
-			}
-			return targetNode;
-		}
 
 	/// <summary>
 	/// 在y(y>=x)后面添加x

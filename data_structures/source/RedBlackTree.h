@@ -437,6 +437,17 @@ private:
 
 public:
 	/// <summary>
+	/// 找等于x的元素
+	/// </summary>
+	/// <param name="x">参数x</param>
+	/// <returns>bool值判断找到没</returns>
+	bool find(const T& x) { 
+		RBBTNode<T>* temp = BinarySearchTree<T>::findEQ(x); 
+		if (temp == nullptr) { return false; }
+		return true;
+	}
+
+	/// <summary>
 	/// 字面意思，将以给定x为值的新节点加入树
 	/// </summary>
 	/// <param name="x">给定值</param>
