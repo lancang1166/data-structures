@@ -156,6 +156,7 @@
     <ClInclude Include="source\DLList.h" />
     <ClInclude Include="source\DualArrayDeque.h" />
     <ClInclude Include="source\FastArrayStack.h" />
+    <ClInclude Include="source\MeldableHeap.h" />
     <ClInclude Include="source\RandomQueue.h" />
     <ClInclude Include="source\RedBlackTree.h" />
     <ClInclude Include="source\RootishArrayStack.h" />

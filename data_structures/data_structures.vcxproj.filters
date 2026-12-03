@@ -71,5 +71,8 @@
     <ClInclude Include="source\BinaryHeap.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="source\MeldableHeap.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

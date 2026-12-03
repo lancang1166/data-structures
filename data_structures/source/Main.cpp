@@ -1,267 +1,241 @@
 //chatGPT写的测试代码
 
+#include "MeldableHeap.h"
 
-#include "BinaryHeap.h"
-
+#include <vector>
 #include <iostream>
 #include <set>
-#include <vector>
 #include <random>
+#include <cassert>
 #include <string>
-#include <cstdlib>
 
-using Heap = BinaryHeap<int>;
-
-
-// ============================================================
-// 测试失败处理
-// ============================================================
-
-[[noreturn]] void fail(
-    Heap& heap,
-    const std::string& message
+// 检查堆的基本状态是否与参考容器一致
+void checkState(
+    const MeldableHeap<int>& heap,
+    const std::multiset<int>& ref
 ) {
-    std::cerr << "\n========== TEST FAILED ==========\n";
-    std::cerr << message << '\n';
+    // 检查元素数量
+    assert(heap.getSize() == static_cast<int>(ref.size()));
+
+    // 检查是否为空
+    assert(heap.isEmpty() == ref.empty());
+
+    // 检查最小值
+    if (!ref.empty()) {
+        assert(heap.findMin() == *ref.begin());
+    }
+}
+
+// 不断删除堆中的最小值，并与 multiset 对照
+void drainAndCheck(
+    MeldableHeap<int>& heap,
+    std::multiset<int>& ref
+) {
+    while (!heap.isEmpty()) {
+        assert(!ref.empty());
+
+        int expected = *ref.begin();
+        int actual = heap.remove();
+
+        // 检查删除结果
+        assert(actual == expected);
+
+        ref.erase(ref.begin());
+
+        // 检查删除后的堆状态
+        checkState(heap, ref);
+    }
+
+    assert(ref.empty());
+    assert(heap.getSize() == 0);
+    assert(heap.isEmpty());
+}
+
+// 批量插入测试
+void testBatch(
+    const std::string& testName,
+    const std::vector<int>& values
+) {
+    MeldableHeap<int> heap;
+    std::multiset<int> ref;
+
+    for (int x : values) {
+        heap.add(x);
+        ref.insert(x);
+
+        checkState(heap, ref);
+    }
+
+    std::cout << "\n========== " << testName << " ==========\n";
 
     heap.print();
 
-    std::exit(EXIT_FAILURE);
+    drainAndCheck(heap, ref);
+
+    std::cout << "[PASS] " << testName << '\n';
 }
 
+// 测试单元素
+void testSingleElement() {
+    MeldableHeap<int> heap;
+    std::multiset<int> ref;
 
-// ============================================================
-// 检查 size 是否正确
-// ============================================================
+    assert(heap.isEmpty());
+    assert(heap.getSize() == 0);
 
-void checkSize(
-    Heap& heap,
-    const std::multiset<int>& reference,
-    const std::string& context
-) {
-    if (heap.getSize() != static_cast<int>(reference.size())) {
-        fail(heap, context + ": size 不一致");
-    }
+    heap.add(42);
+    ref.insert(42);
 
-    if (heap.isEmpty() != reference.empty()) {
-        fail(heap, context + ": isEmpty() 不一致");
-    }
+    checkState(heap, ref);
+
+    heap.print();
+
+    assert(heap.remove() == 42);
+    ref.erase(ref.begin());
+
+    checkState(heap, ref);
+
+    assert(heap.isEmpty());
+
+    heap.print();
+
+    std::cout << "[PASS] Single Element\n";
 }
 
+// 测试复制构造、复制赋值和自我赋值
+void testCopyOperations() {
+    MeldableHeap<int> original;
+    std::multiset<int> originalRef;
 
-// ============================================================
-// 将堆中所有元素依次删除，并与 multiset 对照
-// ============================================================
+    std::vector<int> values = {
+        9, 4, 7, 4, 1, 20, -3
+    };
 
-void drainAndCompare(
-    Heap& heap,
-    std::multiset<int>& reference,
-    const std::string& name
-) {
-    while (!reference.empty()) {
-
-        int expected = *reference.begin();
-        int actual = heap.remove();
-
-        if (actual != expected) {
-            fail(
-                heap,
-                name +
-                ": remove() 返回错误，actual=" +
-                std::to_string(actual) +
-                ", expected=" +
-                std::to_string(expected)
-            );
-        }
-
-        reference.erase(reference.begin());
-
-        checkSize(
-            heap,
-            reference,
-            name + " after remove"
-        );
-    }
-
-    if (!heap.isEmpty()) {
-        fail(heap, name + ": 删除完成后堆仍然非空");
-    }
-}
-
-
-// ============================================================
-// 确定性测试
-// ============================================================
-
-void runDeterministicTest(
-    const std::string& name,
-    const std::vector<int>& values,
-    int initialCapacity = 1,
-    bool showTree = true
-) {
-    std::cout << "\n===== Scenario: "
-        << name
-        << " =====\n";
-
-    Heap heap(initialCapacity);
-    std::multiset<int> reference;
-
-    // 插入
     for (int x : values) {
-
-        if (!heap.add(x)) {
-            fail(heap, "add() 返回 false");
-        }
-
-        reference.insert(x);
-
-        checkSize(
-            heap,
-            reference,
-            name + " after add"
-        );
+        original.add(x);
+        originalRef.insert(x);
     }
 
-    // 打印当前树
-    if (showTree) {
-        heap.print();
-    }
+    // ---------- 复制构造 ----------
+    MeldableHeap<int> copied(original);
+    std::multiset<int> copiedRef = originalRef;
 
-    // 全部删除并对照
-    drainAndCompare(heap, reference, name);
+    checkState(copied, copiedRef);
 
-    std::cout << "[PASS] " << name << '\n';
+    // 修改副本，检查是否影响原对象
+    copied.add(-100);
+    copiedRef.insert(-100);
+
+    checkState(copied, copiedRef);
+    checkState(original, originalRef);
+
+    // ---------- 复制赋值 ----------
+    MeldableHeap<int> assigned;
+    std::multiset<int> assignedRef;
+
+    assigned.add(999);
+    assigned.add(888);
+
+    assigned = original;
+    assignedRef = originalRef;
+
+    checkState(assigned, assignedRef);
+
+    // ---------- 自我赋值 ----------
+    assigned = assigned;
+
+    checkState(assigned, assignedRef);
+
+    // 修改赋值后的对象，不应该影响原对象
+    assigned.add(-200);
+    assignedRef.insert(-200);
+
+    checkState(assigned, assignedRef);
+    checkState(original, originalRef);
+
+    // 分别排空，验证元素集合
+    drainAndCheck(copied, copiedRef);
+    drainAndCheck(assigned, assignedRef);
+    drainAndCheck(original, originalRef);
+
+    std::cout << "[PASS] Copy Operations\n";
 }
 
-
-// ============================================================
 // 随机混合操作测试
-// ============================================================
+void testRandomMixed() {
+    MeldableHeap<int> heap;
+    std::multiset<int> ref;
 
-void runRandomTest() {
+    std::mt19937 gen(12345);
 
-    std::cout << "\n===== Random Mixed Test =====\n";
-
-    Heap heap(1);
-    std::multiset<int> reference;
-
-    std::mt19937 generator(20261116);
-
-    std::uniform_int_distribution<int> valueDist(-500, 500);
-    std::bernoulli_distribution addDist(0.6);
+    std::uniform_int_distribution<int> valueDist(-1000, 1000);
+    std::uniform_int_distribution<int> operationDist(0, 99);
 
     const int operationCount = 20000;
 
-    for (int step = 1; step <= operationCount; ++step) {
+    for (int i = 0; i < operationCount; i++) {
 
-        int x = valueDist(generator);
+        // 堆为空时必须插入
+        // 否则约 60% 概率插入，40% 概率删除
+        if (ref.empty() || operationDist(gen) < 60) {
 
-        // 空堆必须插入，非空堆按概率选择操作
-        bool doAdd = reference.empty() || addDist(generator);
+            int x = valueDist(gen);
 
-        if (doAdd) {
-
-            if (!heap.add(x)) {
-                fail(
-                    heap,
-                    "随机插入失败，step=" +
-                    std::to_string(step)
-                );
-            }
-
-            reference.insert(x);
+            heap.add(x);
+            ref.insert(x);
         }
         else {
-
-            int expected = *reference.begin();
+            int expected = *ref.begin();
             int actual = heap.remove();
 
-            if (actual != expected) {
-                fail(
-                    heap,
-                    "随机删除错误，step=" +
-                    std::to_string(step) +
-                    ", actual=" +
-                    std::to_string(actual) +
-                    ", expected=" +
-                    std::to_string(expected)
-                );
-            }
+            assert(actual == expected);
 
-            reference.erase(reference.begin());
+            ref.erase(ref.begin());
         }
 
-        checkSize(
-            heap,
-            reference,
-            "random step " + std::to_string(step)
-        );
+        // 每次操作后都进行检查
+        checkState(heap, ref);
     }
 
-    // 最后清空堆
-    drainAndCompare(heap, reference, "Random Final Drain");
+    // 输出最终结构，随机测试结束时通常还有不少节点，
+    // 因此这里不打印整棵树，避免输出过长。
+    drainAndCheck(heap, ref);
 
     std::cout << "[PASS] Random Mixed Test: "
-        << operationCount
-        << " operations\n";
+        << operationCount << " operations\n";
 }
-
-
-// ============================================================
-// Main
-// ============================================================
 
 int main() {
 
-    // 1. 单元素
-    runDeterministicTest(
-        "Single Element",
-        { 7 }
-    );
+    // 1. 单元素测试
+    testSingleElement();
 
-    // 2. 递增插入
-    runDeterministicTest(
+    // 2. 升序插入
+    testBatch(
         "Ascending Insertion",
         { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
     );
 
-    // 3. 递减插入
-    runDeterministicTest(
+    // 3. 降序插入
+    testBatch(
         "Descending Insertion",
         { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }
     );
 
-    // 4. 重复值与负数
-    runDeterministicTest(
+    // 4. 重复值和负数
+    testBatch(
         "Duplicates and Negatives",
-        { 5, -3, 5, 0, -3, 8, 8, -10, 2, 0 }
+        { -10, -3, 5, -3, 0, 8, 8, 5, 2, 0 }
     );
 
-    // 5. 特别关注 trickleDown 中只有左孩子的情况
-    runDeterministicTest(
-        "Single Left Child",
-        { 1, 2, 3, 4, 5 }
-    );
+    // 5. 复制操作
+    testCopyOperations();
 
-    // 6. 扩容和缩容压力测试
-    std::vector<int> largeSequence;
-
-    for (int i = 1000; i >= 0; --i) {
-        largeSequence.push_back(i);
-    }
-
-    runDeterministicTest(
-        "Resize Stress",
-        largeSequence,
-        1,
-        false
-    );
-
-    // 7. 随机混合插入与删除
-    runRandomTest();
+    // 6. 随机混合操作
+    testRandomMixed();
 
     std::cout << "\n================================\n";
-    std::cout << "ALL TESTS PASSED!\n";
+    std::cout << "       ALL TESTS PASSED!\n";
     std::cout << "================================\n";
 
     return 0;
