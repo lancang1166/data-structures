@@ -163,6 +163,7 @@
     <ClInclude Include="source\ScapegoatTree.h" />
     <ClInclude Include="source\SEList.h" />
     <ClInclude Include="source\SLList.h" />
+    <ClInclude Include="source\Sorting.h" />
     <ClInclude Include="source\Treap.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -1,6 +1,7 @@
 #pragma once
 #include <iostream>
 #include <cassert>
+#include <initializer_list>
 
 template <typename T>
 class Array {
@@ -8,13 +9,40 @@ private:
 	T* point;
 	int length;
 
+private:
+	T* begin() { return point; }
+
+	void swap(T& a, T& b) {
+		T temp = a;
+		a = b;
+		b = temp;
+	}
+
 public:
 	Array(int m_length) 
-		:length(m_length) { point = new T[length]();}//这里的"()"就是将值初始化了
+		:length(m_length) { 
+		assert(length >= 0);
+		point = new T[length]();//这里的"()"就是将值初始化了
+	}
+
+	Array(std::initializer_list<T> init) 
+		:length((int)init.size()){
+		point = new T[init.size()];
+		int arrayIndex = 0;
+		for (auto x:init) {
+			point[arrayIndex] = x;
+			arrayIndex++;
+		}
+	}
 
 	~Array() { delete[] point; }
 
-	T& operator[] (int number) {
+	T& operator[] (const int number) {
+		assert(number >= 0 && number < length);
+		return point[number];
+	}
+
+	const T& operator[] (const int number) const {
 		assert(number >= 0 && number < length);
 		return point[number];
 	}
@@ -31,9 +59,14 @@ public:
 		return *this;
 	}
 
-	int getLength() { return length; }
+	void reverse() {
+		for (int i = 0; i < length / 2; i++) {
+			swap(point[i], point[length - 1 - i]);
+		}
+	}
 
-	T* begin() { return point; }
+	int getLength() { return length; }
+	int getLength() const { return length; }
 
 	void print(bool haveSize = false , bool haveHead = false, int size = 0, int head = 0) {
 		if (haveHead&&!haveSize) {

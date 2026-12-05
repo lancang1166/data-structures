@@ -1,238 +1,291 @@
 //chatGPT写的测试代码
 
-#include "MeldableHeap.h"
+#include "Sorting.h"
 
-#include <vector>
 #include <iostream>
-#include <set>
+#include <vector>
+#include <algorithm>
 #include <random>
-#include <cassert>
 #include <string>
+#include <limits>
+#include <cstdlib>
 
-// 检查堆的基本状态是否与参考容器一致
-void checkState(
-    const MeldableHeap<int>& heap,
-    const std::multiset<int>& ref
+// 排序函数指针
+using SortFunction = void(*)(Array<int>&);
+
+struct Sorter {
+    std::string name;
+    SortFunction sort;
+};
+
+struct TestCase {
+    std::string name;
+    std::vector<int> data;
+};
+
+// 输出数组，方便定位错误
+void printVector(const std::vector<int>& values) {
+    const int displayLimit = 30;
+
+    std::cout << "[";
+
+    for (int i = 0; i < static_cast<int>(values.size())
+        && i < displayLimit; i++) {
+        std::cout << values[i];
+
+        if (i + 1 < static_cast<int>(values.size())
+            && i + 1 < displayLimit) {
+            std::cout << ", ";
+        }
+    }
+
+    if (static_cast<int>(values.size()) > displayLimit) {
+        std::cout << ", ...";
+    }
+
+    std::cout << "]\n";
+}
+
+// 执行一次测试
+void runOneCase(
+    const Sorter& sorter,
+    const TestCase& test,
+    bool showPass = true
 ) {
-    // 检查元素数量
-    assert(heap.getSize() == static_cast<int>(ref.size()));
+    // 将 vector 数据复制到自己的 Array
+    Array<int> actual(static_cast<int>(test.data.size()));
 
-    // 检查是否为空
-    assert(heap.isEmpty() == ref.empty());
+    for (int i = 0; i < actual.getLength(); i++) {
+        actual[i] = test.data[i];
+    }
 
-    // 检查最小值
-    if (!ref.empty()) {
-        assert(heap.findMin() == *ref.begin());
+    // 生成参考答案
+    std::vector<int> expected = test.data;
+    std::sort(expected.begin(), expected.end());
+
+    // 执行自己的排序算法
+    sorter.sort(actual);
+
+    // 检查结果
+    bool passed = true;
+
+    if (actual.getLength() != static_cast<int>(expected.size())) {
+        passed = false;
+    }
+    else {
+        for (int i = 0; i < actual.getLength(); i++) {
+            if (actual[i] != expected[i]) {
+                passed = false;
+                break;
+            }
+        }
+    }
+
+    // 输出结果
+    if (!passed) {
+        std::cerr << "\n[FAIL] "
+            << sorter.name << " / "
+            << test.name << "\n";
+
+        std::cerr << "Expected: ";
+        printVector(expected);
+
+        std::cerr << "Actual:   ";
+
+        std::vector<int> actualVector;
+        for (int i = 0; i < actual.getLength(); i++) {
+            actualVector.push_back(actual[i]);
+        }
+
+        printVector(actualVector);
+
+        std::exit(EXIT_FAILURE);
+    }
+
+    if (showPass) {
+        std::cout << "[PASS] " << test.name << '\n';
     }
 }
 
-// 不断删除堆中的最小值，并与 multiset 对照
-void drainAndCheck(
-    MeldableHeap<int>& heap,
-    std::multiset<int>& ref
-) {
-    while (!heap.isEmpty()) {
-        assert(!ref.empty());
+// 生成基本测试数据
+std::vector<TestCase> createBasicTests() {
+    std::vector<TestCase> tests;
 
-        int expected = *ref.begin();
-        int actual = heap.remove();
+    tests.push_back({
+        "Empty",
+        {}
+        });
 
-        // 检查删除结果
-        assert(actual == expected);
+    tests.push_back({
+        "Single Element",
+        { 42 }
+        });
 
-        ref.erase(ref.begin());
+    tests.push_back({
+        "Two Elements",
+        { 2, 1 }
+        });
 
-        // 检查删除后的堆状态
-        checkState(heap, ref);
+    tests.push_back({
+        "Ascending",
+        { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
+        });
+
+    tests.push_back({
+        "Descending",
+        { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }
+        });
+
+    tests.push_back({
+        "All Equal",
+        { 5, 5, 5, 5, 5, 5, 5, 5 }
+        });
+
+    tests.push_back({
+        "Duplicates and Negatives",
+        { -10, -3, 5, -3, 0, 8, 8, 5, 2, 0 }
+        });
+
+    tests.push_back({
+        "Integer Boundaries",
+        {
+            std::numeric_limits<int>::max(),
+            0,
+            std::numeric_limits<int>::min(),
+            -1,
+            1
+        }
+        });
+
+    // 较长的升序数组
+    std::vector<int> ascending;
+    for (int i = 0; i < 2000; i++) {
+        ascending.push_back(i);
     }
 
-    assert(ref.empty());
-    assert(heap.getSize() == 0);
-    assert(heap.isEmpty());
+    tests.push_back({
+        "Large Ascending",
+        ascending
+        });
+
+    // 较长的逆序数组
+    std::vector<int> descending = ascending;
+    std::reverse(descending.begin(), descending.end());
+
+    tests.push_back({
+        "Large Descending",
+        descending
+        });
+
+    return tests;
 }
 
-// 批量插入测试
-void testBatch(
-    const std::string& testName,
-    const std::vector<int>& values
-) {
-    MeldableHeap<int> heap;
-    std::multiset<int> ref;
+// 生成随机测试数据
+std::vector<TestCase> createRandomTests() {
+    std::vector<TestCase> tests;
 
-    for (int x : values) {
-        heap.add(x);
-        ref.insert(x);
+    std::mt19937 gen(20261206);
 
-        checkState(heap, ref);
-    }
-
-    std::cout << "\n========== " << testName << " ==========\n";
-
-    heap.print();
-
-    drainAndCheck(heap, ref);
-
-    std::cout << "[PASS] " << testName << '\n';
-}
-
-// 测试单元素
-void testSingleElement() {
-    MeldableHeap<int> heap;
-    std::multiset<int> ref;
-
-    assert(heap.isEmpty());
-    assert(heap.getSize() == 0);
-
-    heap.add(42);
-    ref.insert(42);
-
-    checkState(heap, ref);
-
-    heap.print();
-
-    assert(heap.remove() == 42);
-    ref.erase(ref.begin());
-
-    checkState(heap, ref);
-
-    assert(heap.isEmpty());
-
-    heap.print();
-
-    std::cout << "[PASS] Single Element\n";
-}
-
-// 测试复制构造、复制赋值和自我赋值
-void testCopyOperations() {
-    MeldableHeap<int> original;
-    std::multiset<int> originalRef;
-
-    std::vector<int> values = {
-        9, 4, 7, 4, 1, 20, -3
-    };
-
-    for (int x : values) {
-        original.add(x);
-        originalRef.insert(x);
-    }
-
-    // ---------- 复制构造 ----------
-    MeldableHeap<int> copied(original);
-    std::multiset<int> copiedRef = originalRef;
-
-    checkState(copied, copiedRef);
-
-    // 修改副本，检查是否影响原对象
-    copied.add(-100);
-    copiedRef.insert(-100);
-
-    checkState(copied, copiedRef);
-    checkState(original, originalRef);
-
-    // ---------- 复制赋值 ----------
-    MeldableHeap<int> assigned;
-    std::multiset<int> assignedRef;
-
-    assigned.add(999);
-    assigned.add(888);
-
-    assigned = original;
-    assignedRef = originalRef;
-
-    checkState(assigned, assignedRef);
-
-    // ---------- 自我赋值 ----------
-    assigned = assigned;
-
-    checkState(assigned, assignedRef);
-
-    // 修改赋值后的对象，不应该影响原对象
-    assigned.add(-200);
-    assignedRef.insert(-200);
-
-    checkState(assigned, assignedRef);
-    checkState(original, originalRef);
-
-    // 分别排空，验证元素集合
-    drainAndCheck(copied, copiedRef);
-    drainAndCheck(assigned, assignedRef);
-    drainAndCheck(original, originalRef);
-
-    std::cout << "[PASS] Copy Operations\n";
-}
-
-// 随机混合操作测试
-void testRandomMixed() {
-    MeldableHeap<int> heap;
-    std::multiset<int> ref;
-
-    std::mt19937 gen(12345);
-
+    std::uniform_int_distribution<int> sizeDist(0, 256);
     std::uniform_int_distribution<int> valueDist(-1000, 1000);
-    std::uniform_int_distribution<int> operationDist(0, 99);
 
-    const int operationCount = 20000;
+    const int testCount = 1000;
 
-    for (int i = 0; i < operationCount; i++) {
+    for (int i = 0; i < testCount; i++) {
+        int n = sizeDist(gen);
 
-        // 堆为空时必须插入
-        // 否则约 60% 概率插入，40% 概率删除
-        if (ref.empty() || operationDist(gen) < 60) {
+        std::vector<int> values;
 
-            int x = valueDist(gen);
-
-            heap.add(x);
-            ref.insert(x);
-        }
-        else {
-            int expected = *ref.begin();
-            int actual = heap.remove();
-
-            assert(actual == expected);
-
-            ref.erase(ref.begin());
+        for (int j = 0; j < n; j++) {
+            values.push_back(valueDist(gen));
         }
 
-        // 每次操作后都进行检查
-        checkState(heap, ref);
+        tests.push_back({
+            "Random " + std::to_string(i + 1),
+            values
+            });
     }
 
-    // 输出最终结构，随机测试结束时通常还有不少节点，
-    // 因此这里不打印整棵树，避免输出过长。
-    drainAndCheck(heap, ref);
+    return tests;
+}
 
-    std::cout << "[PASS] Random Mixed Test: "
-        << operationCount << " operations\n";
+// 测试单个排序算法
+void testSorter(
+    const Sorter& sorter,
+    const std::vector<TestCase>& basicTests,
+    const std::vector<TestCase>& randomTests,
+    const TestCase& largeRandomTest
+) {
+    std::cout << "\n================================\n";
+    std::cout << "Testing: " << sorter.name << '\n';
+    std::cout << "================================\n";
+
+    // 基础测试
+    for (const auto& test : basicTests) {
+        runOneCase(sorter, test);
+    }
+
+    // 随机测试
+    for (const auto& test : randomTests) {
+        runOneCase(sorter, test, false);
+    }
+
+    std::cout << "[PASS] Random Tests: "
+        << randomTests.size() << " cases\n";
+
+    // 大规模随机测试
+    runOneCase(sorter, largeRandomTest);
+
+    std::cout << "[PASS] All tests for "
+        << sorter.name << '\n';
 }
 
 int main() {
 
-    // 1. 单元素测试
-    testSingleElement();
+    // 三种排序算法
+    std::vector<Sorter> sorters = {
+        {
+            "Merge Sort",
+            &sorting::mergeSorting::mergeSort<int>
+        },
+        {
+            "Quick Sort",
+            &sorting::quickSorting::quickSort<int>
+        },
+        {
+            "Heap Sort",
+            &sorting::heapSorting::heapSort<int>
+        }
+    };
 
-    // 2. 升序插入
-    testBatch(
-        "Ascending Insertion",
-        { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
-    );
+    // 预先生成测试数据，保证三种算法接受相同的输入
+    std::vector<TestCase> basicTests = createBasicTests();
+    std::vector<TestCase> randomTests = createRandomTests();
 
-    // 3. 降序插入
-    testBatch(
-        "Descending Insertion",
-        { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }
-    );
+    // 大规模随机数组：20000 个元素
+    std::mt19937 gen(98765);
+    std::uniform_int_distribution<int> valueDist(-100000, 100000);
 
-    // 4. 重复值和负数
-    testBatch(
-        "Duplicates and Negatives",
-        { -10, -3, 5, -3, 0, 8, 8, 5, 2, 0 }
-    );
+    std::vector<int> largeValues;
 
-    // 5. 复制操作
-    testCopyOperations();
+    for (int i = 0; i < 20000; i++) {
+        largeValues.push_back(valueDist(gen));
+    }
 
-    // 6. 随机混合操作
-    testRandomMixed();
+    TestCase largeRandomTest = {
+        "Large Random Test (20000 elements)",
+        largeValues
+    };
+
+    // 依次测试三种排序算法
+    for (const auto& sorter : sorters) {
+        testSorter(
+            sorter,
+            basicTests,
+            randomTests,
+            largeRandomTest
+        );
+    }
 
     std::cout << "\n================================\n";
     std::cout << "       ALL TESTS PASSED!\n";
